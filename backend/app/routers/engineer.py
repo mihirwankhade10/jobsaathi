@@ -15,6 +15,7 @@ from app.domain.workflow import build_draft_snapshot, confirm_job_close, undo_la
 from app.live.text_agent import run_text_agent_turn
 from app.models import (
     AgentAction,
+    AgentConfig,
     Asset,
     Customer,
     Job,
@@ -216,11 +217,14 @@ def get_engineer_stats(
     )
     open_drafts = sum(1 for j in jobs if j.status in {"draft", "proposed"})
     pending_approval = sum(1 for j in jobs if j.status == "closed_pending_approval")
+    cfg = db.scalar(select(AgentConfig).order_by(AgentConfig.version.desc()).limit(1))
     return {
         "closed_today": closed_today,
         "open_drafts": open_drafts,
         "pending_approval": pending_approval,
         "total_jobs": len(jobs),
+        "agent_name": cfg.persona_name if cfg else "Gayatri",
+        "voice_name": cfg.voice_name if cfg else "Kore",
     }
 
 

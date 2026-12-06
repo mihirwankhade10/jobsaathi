@@ -105,24 +105,28 @@ cd frontend && npm test && npm run build
 
 ---
 
-## 5. Cloud Run Deployment Steps (Deferred Until Ready)
+## 5. Cloud Run Deployment Steps (Single-Container Option A)
 
-1. Build & push container using `docker/Dockerfile`:
+1. Ensure billing is enabled on your GCP project, authenticate `gcloud`, and enable APIs:
    ```bash
-   gcloud builds submit --tag gcr.io/$GOOGLE_CLOUD_PROJECT/jobsaathi -f docker/Dockerfile .
+   gcloud auth login
+   gcloud config set project YOUR_PROJECT_ID
+   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com aiplatform.googleapis.com
    ```
-2. Deploy to Cloud Run with HTTPS, WebSocket-friendly timeout, min-instances=1, and `Vertex AI User` IAM role on the service account:
+2. Build and deploy directly from the repo root (uses root `Dockerfile` and `.dockerignore`):
    ```bash
    gcloud run deploy jobsaathi \
-     --image gcr.io/$GOOGLE_CLOUD_PROJECT/jobsaathi \
+     --source . \
      --platform managed \
      --region us-central1 \
      --allow-unauthenticated \
      --timeout 900 \
      --min-instances 1 \
+     --max-instances 1 \
      --session-affinity \
-     --set-env-vars "APP_ENV=production,DEMO_MODE=true,GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=$GOOGLE_CLOUD_PROJECT,GOOGLE_CLOUD_LOCATION=us-central1,GEMINI_LIVE_MODEL=gemini-live-2.5-flash-native-audio,GEMINI_FLASH_MODEL=gemini-2.5-flash,GEMINI_EMBEDDING_MODEL=gemini-embedding-001"
+     --set-env-vars "APP_ENV=production,DEMO_MODE=true,JWT_SECRET=REPLACE_WITH_32_CHAR_RANDOM_SECRET,GOOGLE_GENAI_USE_VERTEXAI=false,GEMINI_API_KEY=YOUR_GEMINI_API_KEY,GEMINI_LIVE_MODEL=gemini-3.1-flash-live-preview,GEMINI_FLASH_MODEL=gemini-3.5-flash,GEMINI_EMBEDDING_MODEL=gemini-embedding-001"
    ```
+   *(To use Vertex AI instead of `GEMINI_API_KEY`, set `GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=YOUR_PROJECT_ID,GOOGLE_CLOUD_LOCATION=us-central1,GEMINI_LIVE_MODEL=gemini-live-2.5-flash-native-audio`, omit `GEMINI_API_KEY`, and grant the Cloud Run service account the `Vertex AI User` IAM role.)*
 
 ---
 

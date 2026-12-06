@@ -52,7 +52,10 @@ export function VoiceSession() {
 
   const [wsStatus, setWsStatus] = useState<'connecting' | 'connected' | 'reconnecting' | 'closed'>('connecting');
   const [agentState, setAgentState] = useState<AgentState>('idle');
+  const [agentName, setAgentName] = useState<string>('Gayatri');
+  const [audioPlaying, setAudioPlaying] = useState(false);
   const [micActive, setMicActive] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
   const [micPermissionMsg, setMicPermissionMsg] = useState('');
   const [showMicExplain, setShowMicExplain] = useState(false);
   const [pausedBySystem, setPausedBySystem] = useState(false);
@@ -102,6 +105,7 @@ export function VoiceSession() {
   // Connect WebSocket session
   useEffect(() => {
     if (!token) return;
+    playerRef.current.setOnPlaybackChange((playing) => setAudioPlaying(playing));
     const client = new VoiceSocketClient({
       token,
       jobId: initialJobId,
@@ -119,6 +123,8 @@ export function VoiceSession() {
       onJson: (ev: ServerWsEvent) => {
         if (ev.type === 'state') {
           setAgentState(ev.value);
+        } else if (ev.type === 'agent_profile') {
+          if (ev.persona_name) setAgentName(ev.persona_name);
         } else if (ev.type === 'transcript') {
           if (ev.speaker === 'agent' && lastTurnStartRef.current !== null) {
             const ms = Math.round(performance.now() - lastTurnStartRef.current);
@@ -205,6 +211,7 @@ export function VoiceSession() {
     if (micRef.current) {
       micRef.current.setMuted(false);
       setMicActive(true);
+      wsRef.current?.sendJson({ type: 'mic_ready' });
       return;
     }
 
@@ -217,18 +224,21 @@ export function VoiceSession() {
             sumSq += samples[i] * samples[i];
           }
           const rms = Math.sqrt(sumSq / Math.max(1, samples.length / 4));
-          if (rms > 350) {
+          if (rms > 250) {
             lastTurnStartRef.current = performance.now();
           }
+          setMicLevel(Math.min(100, Math.round((rms / 2500) * 100)));
           wsRef.current?.sendAudio(pcm16);
         },
         () => {
           setMicActive(false);
+          setMicLevel(0);
           setPausedBySystem(true);
         }
       );
       micRef.current = controller;
       setMicActive(true);
+      wsRef.current?.sendJson({ type: 'mic_ready' });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'unknown';
       if (msg === 'permission_denied') {
@@ -246,6 +256,7 @@ export function VoiceSession() {
     if (micActive) {
       micRef.current?.setMuted(true);
       setMicActive(false);
+      setMicLevel(0);
       return;
     }
     if (!micRef.current && !localStorage.getItem('jobsaathi_mic_explained')) {
@@ -309,6 +320,8 @@ export function VoiceSession() {
     }
   };
 
+  const effectiveState: AgentState = audioPlaying && agentState !== 'thinking' ? 'speaking' : agentState;
+
   const orbColors: Record<AgentState, string> = {
     listening: 'from-blue-500 to-cyan-500 shadow-blue-500/40',
     thinking: 'from-indigo-500 to-purple-500 shadow-indigo-500/40',
@@ -318,11 +331,11 @@ export function VoiceSession() {
   };
 
   const stateLabels: Record<AgentState, string> = {
-    listening: micActive ? 'Listening · interrupt anytime' : 'Connected · tap mic or type',
-    thinking: 'Checking rules & tools...',
-    speaking: 'Speaking · tap or talk to interrupt',
+    listening: micActive ? `${agentName} is listening · speak naturally` : `Tap mic or type to talk to ${agentName}`,
+    thinking: `${agentName} is checking rules & tools...`,
+    speaking: `${agentName} is speaking · talk anytime to interrupt`,
     waiting_approval: 'Waiting for manager approval',
-    idle: 'Ready',
+    idle: `${agentName} is ready`,
   };
 
   // Paytm-style full completion screen once the job is confirmed & closed
@@ -510,7 +523,7 @@ export function VoiceSession() {
         <div className="rounded-2xl bg-white dark:bg-slate-900 border-2 border-blue-500 p-4 shadow-lg space-y-3">
           <div className="font-bold text-sm">Microphone Access for Hands-Free Job Logging</div>
           <p className="text-xs text-slate-600 dark:text-slate-300">
-            JobSaathi uses your microphone with noise suppression so you can speak in Hinglish or regional languages right after a repair. Audio is streamed live and not saved by default.
+            {agentName} (JobSaathi) uses your microphone with noise suppression so you can speak naturally in Hinglish or regional languages. Audio is streamed live and not saved by default.
           </p>
           <div className="flex gap-2">
             <button
@@ -536,10 +549,21 @@ export function VoiceSession() {
 
       {/* Voice State Orb */}
       <div className="flex flex-col items-center py-2">
+        <div className="mb-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800/80 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+          <span className={`h-2 w-2 rounded-full ${wsStatus === 'connected' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+          {agentName} · Service Assistant
+        </div>
         <div className="relative flex items-center justify-center">
-          {(micActive || agentState === 'speaking' || agentState === 'thinking') && (
+          {(micActive || effectiveState === 'speaking' || effectiveState === 'thinking') && (
             <span
-              className={`absolute h-24 w-24 rounded-full bg-gradient-to-tr ${orbColors[agentState]} opacity-30 animate-ping`}
+              style={
+                micActive && effectiveState === 'listening'
+                  ? { transform: `scale(${1 + (micLevel / 100) * 0.35})` }
+                  : undefined
+              }
+              className={`absolute h-24 w-24 rounded-full bg-gradient-to-tr ${orbColors[effectiveState]} opacity-30 transition-transform duration-75 ${
+                effectiveState === 'speaking' || effectiveState === 'thinking' ? 'animate-ping' : ''
+              }`}
             />
           )}
           <button
@@ -548,13 +572,13 @@ export function VoiceSession() {
             onMouseDown={() => pushToTalk && !micActive && void enableMicNow()}
             onMouseUp={() => pushToTalk && micActive && toggleMic()}
             aria-label={micActive ? 'Mute microphone' : 'Start microphone'}
-            className={`relative h-20 w-20 rounded-full bg-gradient-to-tr ${orbColors[agentState]} shadow-xl flex items-center justify-center text-white transition-transform active:scale-95`}
+            className={`relative h-20 w-20 rounded-full bg-gradient-to-tr ${orbColors[effectiveState]} shadow-xl flex items-center justify-center text-white transition-transform active:scale-95`}
           >
             {micActive ? <Mic className="w-8 h-8" /> : <MicOff className="w-8 h-8 opacity-90" />}
           </button>
         </div>
-        <div className="mt-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-          {stateLabels[agentState]}
+        <div className="mt-2 text-xs font-semibold text-slate-600 dark:text-slate-300 text-center">
+          {stateLabels[effectiveState]}
         </div>
       </div>
 
@@ -565,7 +589,7 @@ export function VoiceSession() {
       >
         {captions.length === 0 ? (
           <p className="text-xs text-slate-400 text-center py-3">
-            Say e.g. &ldquo;Gupta ji ke yahan compressor badla, warranty mein hai.&rdquo;
+            Tap mic &amp; talk to {agentName} — e.g. &ldquo;Gupta ji ke yahan compressor badla, warranty mein hai.&rdquo;
           </p>
         ) : (
           captions.map((c) => (
@@ -580,6 +604,11 @@ export function VoiceSession() {
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-bl-sm'
                 } ${!c.final ? 'opacity-65 italic' : ''}`}
               >
+                {c.speaker === 'agent' && (
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-0.5">
+                    {agentName}
+                  </div>
+                )}
                 {c.text}
               </div>
             </div>

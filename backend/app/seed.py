@@ -306,10 +306,11 @@ def seed_database(db: Session) -> dict[str, Any]:
             )
 
     # 8. Agent Config
-    if not db.scalar(select(AgentConfig).limit(1)):
+    existing_cfg = db.scalar(select(AgentConfig).order_by(AgentConfig.version.asc()).limit(1))
+    if not existing_cfg:
         db.add(
             AgentConfig(
-                persona_name="Saathi",
+                persona_name="Gayatri",
                 voice_name="Kore",
                 languages_enabled=["Hinglish", "Hindi", "English", "Marathi", "Tamil"],
                 system_prompt_extra="",

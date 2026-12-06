@@ -141,3 +141,73 @@ def test_admin_can_assign_and_reassign_job_to_engineer():
         assert reassigned.status_code == 200
         assert reassigned.json()["engineer_id"] == ravi["id"]
 
+
+def test_system_prompt_matches_voice_gender():
+    from app.db import SessionLocal
+    from app.live.system_prompt import build_system_instruction
+    from app.models import User
+
+    with TestClient(app) as client:
+        adm_headers = _token(client, "admin@coolbreeze.test", "admin123")
+        base_cfg = {
+            "persona_name": "Gayatri",
+            "languages_enabled": ["Hinglish", "Hindi", "English", "Marathi", "Tamil"],
+            "system_prompt_extra": "",
+            "confidence_threshold": 0.75,
+            "always_require_readback": True,
+            "enabled_tools": [
+                "find_customer",
+                "get_assets_for_customer",
+                "find_part",
+                "check_warranty",
+                "find_duplicate_job",
+                "search_knowledge",
+                "update_job_draft",
+                "request_document",
+                "check_stock",
+                "propose_job_close",
+                "confirm_job_close",
+                "request_approval",
+                "undo_last_action",
+                "schedule_followup",
+            ],
+            "greeting_style": "warm_hinglish",
+        }
+
+        res_fem = client.put(
+            "/api/admin/agent-config",
+            headers=adm_headers,
+            json={**base_cfg, "voice_name": "Kore"},
+        )
+        assert res_fem.status_code == 200
+
+        with SessionLocal() as db:
+            eng = db.query(User).filter(User.phone == "9876543210").first()
+            assert eng is not None
+            fem_prompt = build_system_instruction(db, eng)
+            assert "Your name is Gayatri" in fem_prompt
+            assert "FEMALE voice (Kore)" in fem_prompt
+            assert "kar rahi hoon" in fem_prompt
+
+        res_male = client.put(
+            "/api/admin/agent-config",
+            headers=adm_headers,
+            json={**base_cfg, "voice_name": "Puck"},
+        )
+        assert res_male.status_code == 200
+
+        with SessionLocal() as db:
+            eng = db.query(User).filter(User.phone == "9876543210").first()
+            assert eng is not None
+            male_prompt = build_system_instruction(db, eng)
+            assert "MALE voice (Puck)" in male_prompt
+            assert "kar raha hoon" in male_prompt
+
+        restore = client.put(
+            "/api/admin/agent-config",
+            headers=adm_headers,
+            json={**base_cfg, "voice_name": "Kore"},
+        )
+        assert restore.status_code == 200
+
+

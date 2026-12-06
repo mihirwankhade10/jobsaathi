@@ -48,13 +48,19 @@ export async function startMicCapture(
     await ctx.resume();
   }
 
+  let muted = false;
   ctx.onstatechange = () => {
-    if (ctx.state === 'interrupted' as AudioContextState) {
+    if (ctx.state === 'suspended' && !muted) {
+      void ctx.resume();
+    } else if (ctx.state === ('interrupted' as AudioContextState)) {
       onInterruptedByOS?.();
     }
   };
-
-  let muted = false;
+  stream.getAudioTracks().forEach((track) => {
+    track.addEventListener('ended', () => {
+      onInterruptedByOS?.();
+    });
+  });
   const source = ctx.createMediaStreamSource(stream);
   let workletNode: AudioWorkletNode | null = null;
   let scriptNode: ScriptProcessorNode | null = null;

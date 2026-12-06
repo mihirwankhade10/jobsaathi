@@ -63,6 +63,7 @@ export type ServerWsEvent =
   | { type: 'request_document'; doc_type: string; reason: string }
   | { type: 'approval_update'; status: string; note: string; job_id?: number }
   | { type: 'state'; value: AgentState }
+  | { type: 'agent_profile'; persona_name: string; voice_name: string }
   | { type: 'error'; message: string };
 
 export interface VoiceSocketOptions {
@@ -80,6 +81,7 @@ export class VoiceSocketClient {
   private closedByUser = false;
   private reconnectAttempt = 0;
   private timer: number | null = null;
+  private keepaliveTimer: number | null = null;
   private opts: VoiceSocketOptions;
 
   constructor(opts: VoiceSocketOptions) {
@@ -112,6 +114,10 @@ export class VoiceSocketClient {
         job_id: this.opts.jobId || undefined,
         customer_id: this.opts.customerId || undefined,
       });
+      if (this.keepaliveTimer) clearInterval(this.keepaliveTimer);
+      this.keepaliveTimer = window.setInterval(() => {
+        this.sendJson({ type: 'ping' });
+      }, 25000);
     };
 
     ws.onmessage = (ev) => {
@@ -129,6 +135,10 @@ export class VoiceSocketClient {
 
     ws.onclose = (ev) => {
       this.ws = null;
+      if (this.keepaliveTimer) {
+        clearInterval(this.keepaliveTimer);
+        this.keepaliveTimer = null;
+      }
       if (this.closedByUser || ev.code === 4401 || ev.code === 4403 || ev.code === 4429) {
         this.opts.onStatusChange('closed');
         return;
@@ -154,6 +164,10 @@ export class VoiceSocketClient {
 
   public close(): void {
     this.closedByUser = true;
+    if (this.keepaliveTimer) {
+      clearInterval(this.keepaliveTimer);
+      this.keepaliveTimer = null;
+    }
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;

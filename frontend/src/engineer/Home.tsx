@@ -26,6 +26,7 @@ interface EngineerStats {
   open_drafts: number;
   pending_approval: number;
   total_jobs: number;
+  agent_name?: string;
 }
 
 export function Home() {
@@ -51,7 +52,7 @@ export function Home() {
           Namaste, {user?.name.split(' ')[0]}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Finish a repair? Talk to JobSaathi right at the customer&apos;s door.
+          Finish a repair? Talk to {stats?.agent_name || 'Gayatri'} right at the customer&apos;s door.
         </p>
       </div>
 

@@ -6,6 +6,23 @@ export class Pcm24kPlayer {
   private ctx: AudioContext | null = null;
   private nextStartTime = 0;
   private activeSources: AudioBufferSourceNode[] = [];
+  private onPlaybackChange?: (playing: boolean) => void;
+  private lastPlaying = false;
+
+  public setOnPlaybackChange(cb: (playing: boolean) => void): void {
+    this.onPlaybackChange = cb;
+  }
+
+  public isPlaying(): boolean {
+    return this.activeSources.length > 0;
+  }
+
+  private emitPlayback(playing: boolean): void {
+    if (this.lastPlaying !== playing) {
+      this.lastPlaying = playing;
+      this.onPlaybackChange?.(playing);
+    }
+  }
 
   public initFromGesture(): void {
     if (!this.ctx) {
@@ -37,13 +54,17 @@ export class Pcm24kPlayer {
     src.connect(this.ctx.destination);
 
     const now = this.ctx.currentTime;
-    const startAt = Math.max(now + 0.01, this.nextStartTime);
+    const startAt = Math.max(now + 0.03, this.nextStartTime);
     src.start(startAt);
     this.nextStartTime = startAt + audioBuffer.duration;
     this.activeSources.push(src);
+    this.emitPlayback(true);
 
     src.onended = () => {
       this.activeSources = this.activeSources.filter((s) => s !== src);
+      if (this.activeSources.length === 0) {
+        this.emitPlayback(false);
+      }
     };
   }
 
@@ -57,6 +78,7 @@ export class Pcm24kPlayer {
       }
     }
     this.activeSources = [];
+    this.emitPlayback(false);
     if (this.ctx) {
       this.nextStartTime = this.ctx.currentTime;
     }

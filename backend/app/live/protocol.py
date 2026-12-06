@@ -87,5 +87,9 @@ def server_state(
     return {"type": "state", "value": value}
 
 
+def server_agent_profile(persona_name: str, voice_name: str) -> dict[str, Any]:
+    return {"type": "agent_profile", "persona_name": persona_name, "voice_name": voice_name}
+
+
 def server_error(message: str) -> dict[str, Any]:
     return {"type": "error", "message": message}

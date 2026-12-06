@@ -78,7 +78,7 @@ export function Settings() {
         <Volume2 className="w-5 h-5 shrink-0" />
         <div>
           <div className="font-bold mb-0.5">Outdoor Audio Tip</div>
-          Use your phone earpiece or speakerphone at moderate volume — hardware echo cancellation is enabled automatically so you can interrupt Saathi anytime.
+          Use your phone earpiece or speakerphone at moderate volume — hardware echo cancellation is enabled automatically so you can interrupt Gayatri anytime.
         </div>
       </div>
 

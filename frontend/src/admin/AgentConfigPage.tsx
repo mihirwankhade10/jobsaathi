@@ -34,7 +34,7 @@ export function AgentConfigPage() {
     queryFn: () => apiFetch<AgentConfigPayload>('/api/admin/agent-config'),
   });
 
-  const [persona, setPersona] = useState('Saathi');
+  const [persona, setPersona] = useState('Gayatri');
   const [voice, setVoice] = useState('Kore');
   const [langs, setLangs] = useState<string[]>(ALL_LANGUAGES);
   const [extra, setExtra] = useState('');
@@ -112,11 +112,17 @@ export function AgentConfigPage() {
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Gemini Live Voice</label>
               <select value={voice} onChange={(e) => setVoice(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
-                <option value="Kore">Kore</option>
-                <option value="Puck">Puck</option>
-                <option value="Aoede">Aoede</option>
-                <option value="Charon">Charon</option>
+                <option value="Kore">Kore (Female)</option>
+                <option value="Aoede">Aoede (Female)</option>
+                <option value="Leda">Leda (Female)</option>
+                <option value="Zephyr">Zephyr (Female)</option>
+                <option value="Puck">Puck (Male)</option>
+                <option value="Charon">Charon (Male)</option>
+                <option value="Fenrir">Fenrir (Male)</option>
               </select>
+              <p className="text-[11px] text-slate-400 mt-1">
+                Hindi/Hinglish/Marathi grammar automatically matches the selected voice gender.
+              </p>
             </div>
           </div>
 

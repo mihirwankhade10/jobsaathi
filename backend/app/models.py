@@ -303,7 +303,7 @@ class AgentConfig(Base, TimestampMixin):
     __tablename__ = "agent_config"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    persona_name: Mapped[str] = mapped_column(String(80), default="Saathi", nullable=False)
+    persona_name: Mapped[str] = mapped_column(String(80), default="Gayatri", nullable=False)
     voice_name: Mapped[str] = mapped_column(String(40), default="Kore", nullable=False)
     languages_enabled: Mapped[list[str]] = mapped_column(
         JSON, default=lambda: ["Hinglish", "Hindi", "English", "Marathi", "Tamil"], nullable=False
